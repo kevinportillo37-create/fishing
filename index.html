@@ -75,7 +75,10 @@ h1 span{color:var(--sun)}
 /* Right now */
 .live-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .live-src{margin:2px 0 0;font-size:13px;color:var(--muted)}
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:640px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.live-head .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill.primary{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
 .tile .label{font-size:11px;letter-spacing:.05em}
 @media (max-width:370px){.tile{padding:10px}}
@@ -118,6 +121,11 @@ input.pill{padding:5px 10px}
 .stars{font-size:20px;letter-spacing:2px;color:var(--line);line-height:1}
 .stars .on{color:var(--sun)}
 .rating-word{font-weight:700;font-size:15px}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}
+.why:empty{display:none}
+.chip{font-size:12.5px;font-weight:600;line-height:1.3;padding:3px 9px;border-radius:999px;background:var(--raised);color:var(--muted)}
+.chip.up{color:var(--water)}
+.chip.down{color:var(--alert)}
 .facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:16px 0 18px;padding:12px 0;border-block:1px solid var(--line)}
 @media (min-width:520px){.facts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .facts dt{font-size:13px;color:var(--muted)}
@@ -220,6 +228,38 @@ input.pill{padding:5px 10px}
 .fc-row .ft{text-align:right;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
 .fc-row .ft span{display:block;font-size:12px;font-weight:500;color:var(--muted)}
 
+/* Trip log */
+.logform{display:flex;flex-direction:column;gap:12px;margin:0 0 14px;padding:14px;border-radius:12px;background:var(--raised)}
+.logform .field{margin:0;border:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:6px}
+.logform legend{padding:0;margin-bottom:6px}
+.logform input,.logform select,.logform textarea{width:100%;min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:16px}
+.logform textarea{resize:vertical;line-height:1.4}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.choices{display:flex;flex-wrap:wrap;gap:6px}
+.choice{background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.choice[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
+.form-actions{display:flex;gap:8px}
+.err{color:var(--alert);font-weight:600}
+.err:empty{display:none}
+.trips{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.trip{background:var(--raised);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px}
+.trip-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:15px}
+.trip-head b{font-weight:700}
+.res{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.res-0{border:1px solid var(--line);color:var(--muted)}
+.res-1{border:1px solid var(--sand);color:var(--sand)}
+.res-2,.res-3{background:var(--sun);color:var(--sun-ink)}
+.trip .tc{font-size:13.5px;line-height:1.4;color:var(--water)}
+.trip .tn{font-size:14px;line-height:1.4;color:var(--muted)}
+.trip-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.linkbtn{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+.linkbtn.danger{color:var(--alert)}
+.linkbtn.more{margin-top:10px}
+.log-tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.log-tools label.pill{display:inline-flex;align-items:center}
+#logMsg{margin-top:8px}
+#logMsg:empty{display:none}
+
 /* Spot panel + best days */
 .read{margin:0;font-size:15px;line-height:1.45;max-width:62ch}
 .notes textarea{width:100%;background:var(--raised);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;line-height:1.4;resize:vertical}
@@ -268,12 +308,16 @@ footer p{margin:0 0 6px}
         <h2 class="label">Right now</h2>
         <p class="live-src" id="liveSrc">Checking NOAA gauges…</p>
       </div>
-      <button class="pill" id="refreshBtn" type="button">Refresh</button>
+      <div class="tools">
+        <button class="pill" id="refreshBtn" type="button">Refresh</button>
+        <button class="pill primary" id="logBtn" type="button">Log a trip</button>
+      </div>
     </div>
     <div class="tiles">
       <div class="tile wait" id="tWind"><p class="label">Wind</p><p class="tv">--</p><p class="ts">Loading</p></div>
       <div class="tile wait" id="tLevel"><p class="label">Water</p><p class="tv">--</p><p class="ts">Loading</p></div>
       <div class="tile wait" id="tTemp"><p class="label">Water temp</p><p class="tv">--</p><p class="ts">Loading</p></div>
+      <div class="tile wait" id="tPres"><p class="label">Pressure</p><p class="tv">--</p><p class="ts">Loading</p></div>
     </div>
   </section>
 
@@ -298,6 +342,7 @@ footer p{margin:0 0 6px}
         </div>
         <div class="rating" id="dayRating"></div>
       </div>
+      <div class="why" id="dayWhy"></div>
       <dl class="facts" id="facts"></dl>
       <h3 class="label">Feeding windows</h3>
       <ol class="windows" id="windows"></ol>
@@ -354,6 +399,47 @@ footer p{margin:0 0 6px}
         </div>
       </section>
 
+      <section class="panel triplog" id="tripLog">
+        <div class="panel-head"><h3 class="label">Trip log</h3><button class="pill" id="logOpen" type="button">Log a trip</button></div>
+        <form class="logform" id="logForm" hidden novalidate>
+          <div class="field">
+            <label class="label" for="logSpot">Spot</label>
+            <select id="logSpot"></select>
+          </div>
+          <div class="field">
+            <label class="label" for="logDate">Date</label>
+            <input type="date" id="logDate">
+          </div>
+          <div class="row2">
+            <div class="field"><label class="label" for="logStart">From</label><input type="time" id="logStart"></div>
+            <div class="field"><label class="label" for="logEnd">To</label><input type="time" id="logEnd"></div>
+          </div>
+          <fieldset class="field"><legend class="label">How was it?</legend><div class="choices" id="logResult"></div></fieldset>
+          <fieldset class="field"><legend class="label">Caught</legend><div class="choices" id="logSpecies"></div></fieldset>
+          <fieldset class="field"><legend class="label">Used</legend><div class="choices" id="logBait"></div></fieldset>
+          <div class="field">
+            <label class="label" for="logNotes">Notes</label>
+            <textarea id="logNotes" rows="2" maxlength="500" placeholder="Where on the spot, what they hit, anything unusual"></textarea>
+          </div>
+          <p class="small err" id="logErr" role="alert"></p>
+          <div class="form-actions">
+            <button class="pill primary" type="submit">Save trip</button>
+            <button class="pill" type="button" id="logCancel">Cancel</button>
+          </div>
+          <p class="small">The app adds the tide, wind, water temperature, pressure, clouds, rain, and moon for that time automatically.</p>
+        </form>
+        <p class="small" id="logStats"></p>
+        <ol class="trips" id="trips"></ol>
+        <button class="linkbtn more" id="tripsMore" type="button" hidden>Show all trips</button>
+        <div class="log-tools">
+          <button class="pill" id="logBackup" type="button">Save backup</button>
+          <label class="pill" for="logRestore">Restore backup</label>
+          <input type="file" id="logRestore" accept="application/json,.json" hidden>
+          <button class="pill" id="logCsv" type="button">Export spreadsheet</button>
+        </div>
+        <p class="small" id="logMsg" role="status"></p>
+      </section>
+
       <section class="panel best">
         <div class="panel-head"><h3 class="label">Best days ahead</h3></div>
         <ol id="best"></ol>
@@ -363,7 +449,7 @@ footer p{margin:0 0 6px}
 
   <footer>
     <p id="footLoc">All times are Central Time.</p>
-    <p>Major windows run one hour either side of the moon passing overhead or underfoot. Minor windows run 30 minutes either side of moonrise and moonset. Ratings weigh the moon phase, windows that land on sunrise or sunset, and how close the moon is to Earth.</p>
+    <p>Major windows run one hour either side of the moon passing overhead or underfoot. Minor windows run 30 minutes either side of moonrise and moonset. Day ratings combine the moon, tide movement, and the wind, front, and temperature forecast. A north wind after a front or a strong blow caps the day at two stars, whatever the moon is doing. Without the weather (beyond about a week, or when the forecast can't load), ratings use only the moon and tide and top out at three stars.</p>
     <p>The game plan uses common Texas inshore patterns for fishing from land. They're rules of thumb, not guarantees. Check TPWD rules before keeping fish.</p>
     <p>Tide predictions, water level, wind, and water temperature come from NOAA Tides &amp; Currents. The forecast comes from the National Weather Service. Moon and sun times are calculated on your phone, so they work offline.</p>
   </footer>
@@ -605,7 +691,7 @@ const SPOTS = [
   { id: "portisabel", name: "Port Isabel", area: "Lower coast", town: "Laguna Madre", lat: 26.0600, lng: -97.2150, st: "8779770", alias: "" },
 ];
 
-const WORDS = ["Slow", "Fair", "Good", "Very good", "Best"];
+const WORDS = ["Poor", "Slow", "Fair", "Good", "Great"];
 const fmtTime = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 const fmtDay = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric" });
 const fmtDow = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "short" });
@@ -742,6 +828,7 @@ const state = {
   tides: { key: "", status: "idle", ex: null },
   live: { key: "", status: "idle" },
   fc: { key: "", status: "idle", periods: null },
+  wx: { key: "", status: "idle" },
 };
 function customSpot(lat, lng) {
   const near = stationsByDistance(lat, lng)[0];
@@ -894,9 +981,10 @@ function renderLive() {
   if (L.status === "loading") { $("liveSrc").textContent = "Checking NOAA gauges…"; return; }
   if (L.status === "offline") {
     $("liveSrc").textContent = "Can't reach NOAA right now. Moon windows still work offline.";
-    ["tWind", "tLevel", "tTemp"].forEach(id => tile(id, null, "No connection"));
+    ["tWind", "tLevel", "tTemp", "tPres"].forEach(id => tile(id, null, "No connection"));
     return;
   }
+  renderPressureTile();
   const times = [L.wind, L.level, L.temp].filter(Boolean).map(r => r.t);
   $("liveSrc").textContent = times.length ? `NOAA gauges · updated ${ago(Math.max(...times))}` : "No NOAA gauge nearby is reporting.";
   if (L.wind) {
@@ -912,8 +1000,25 @@ function renderLive() {
       tile("tLevel", `${obs.toFixed(1)}<small>ft</small>`, sub, abs >= 0.5);
     } else tile("tLevel", `${obs.toFixed(1)}<small>ft</small>`, shortName(L.level.station));
   } else tile("tLevel", null, "No water gauge nearby");
-  if (L.temp) tile("tTemp", `${Math.round(+L.temp.d.v)}<small>°F</small>`, shortName(L.temp.station));
-  else tile("tTemp", null, "No temp gauge nearby");
+  if (L.temp) {
+    const TT = L.tempTrend, d = TT && TT.d48;
+    const trend = d == null ? "" : Math.abs(d) < 1 ? "steady 2 days · " : `${d < 0 ? "↓" : "↑"} ${Math.abs(Math.round(d))}° in 2 days · `;
+    tile("tTemp", `${Math.round(+L.temp.d.v)}<small>°F</small>`, trend + shortName(L.temp.station), d != null && d <= -4);
+  } else tile("tTemp", null, "No temp gauge nearby");
+}
+// Pressure: the NOAA gauge when one nearby reports it, otherwise the Open-Meteo model.
+function renderPressureTile() {
+  const L = state.live, W = state.wx.status === "ok" ? state.wx : null;
+  let P = L.status === "ok" && L.pres ? L.pres : null;
+  if (!P && W) {
+    const now = Date.now(), v = wxAt(W.t, W.p, now), v3 = wxAt(W.t, W.p, now - 3 * HOUR), v24 = wxAt(W.t, W.p, now - 24 * HOUR);
+    if (v != null) P = { v, d3: v3 == null ? null : v - v3, d24: v24 == null ? null : v - v24, src: "model" };
+  }
+  if (!P) { tile("tPres", null, L.status === "loading" || state.wx.status === "loading" ? "Loading" : "No pressure data"); return; }
+  const d = P.d24;
+  const word = d == null ? "" : d >= 1.5 ? `↑ ${Math.round(d)} mb in 24h` : d <= -1.5 ? `↓ ${Math.abs(Math.round(d))} mb in 24h` : "steady 24h";
+  const src = P.src === "gauge" ? shortName(P.station) : "forecast model";
+  tile("tPres", `${Math.round(P.v)}<small>mb</small>`, [word, src].filter(Boolean).join(" · "), d != null && d >= 4);
 }
 async function loadLive(force) {
   const key = `${state.spot.lat},${state.spot.lng}|${state.station}`;
@@ -931,13 +1036,31 @@ async function loadLive(force) {
     if (level) {
       try { const ex = await tideExtremes(level.station.id, level.t - DAY, level.t + DAY); levelPred = tideAt(ex, level.t); } catch (e) {}
     }
+    // Trends: water temperature over 2 days, air pressure over 3 and 24 hours.
+    const now = Date.now();
+    const [ts, ps] = await Promise.all([
+      seriesNear("water_temperature", temp ? [temp.station] : list, now - 50 * HOUR, now).catch(() => null),
+      seriesNear("air_pressure", list, now - 26 * HOUR, now).catch(() => null),
+    ]);
+    let tempTrend = null, pres = null;
+    if (ts) {
+      const cur = ts.data[ts.data.length - 1], v24 = valueAt(ts.data, cur.t - 24 * HOUR), v48 = valueAt(ts.data, cur.t - 48 * HOUR);
+      tempTrend = { station: ts.station, cur: cur.v, d24: v24 == null ? null : cur.v - v24, d48: v48 == null ? null : cur.v - v48 };
+    }
+    if (ps) {
+      const cur = ps.data[ps.data.length - 1];
+      if (now - cur.t < 3 * HOUR) {
+        const v3 = valueAt(ps.data, cur.t - 3 * HOUR), v24 = valueAt(ps.data, cur.t - 24 * HOUR);
+        pres = { station: ps.station, t: cur.t, v: cur.v, d3: v3 == null ? null : cur.v - v3, d24: v24 == null ? null : cur.v - v24, src: "gauge" };
+      }
+    }
     if (state.live !== tok) return;
-    state.live = { key, status: "ok", wind, level, temp, levelPred };
+    state.live = { key, status: "ok", wind, level, temp, levelPred, tempTrend, pres };
   } catch (e) {
     if (state.live !== tok) return;
     state.live = { key, status: "offline" };
   }
-  renderLive(); renderDay();
+  renderLive(); renderDay(); renderStrip(); renderBest();
 }
 
 // ---------- Tides ----------
@@ -955,7 +1078,7 @@ async function loadTides() {
     if (state.tides !== tok) return;
     state.tides = { key, status: e instanceof NetError ? "offline" : "error", ex: null, msg: e.message };
   }
-  renderTides(); renderDay();
+  renderTides(); renderDay(); renderStrip(); renderBest();
 }
 function renderTideChart(I, ex) {
   const svg = $("tideChart");
@@ -1049,7 +1172,7 @@ async function loadForecast() {
   }
   if (state.fc !== tok) return;
   state.fc = result;
-  renderForecast(); renderDay();
+  renderForecast(); renderDay(); renderStrip(); renderBest();
 }
 function renderForecast() {
   const F = state.fc, I = info(state.sel), el = $("fc");
@@ -1080,10 +1203,10 @@ function renderForecast() {
 function renderStrip() {
   let html = "";
   for (let i = 0; i < 14; i++) {
-    const ymd = addDays(state.stripStart, i), I = info(ymd);
+    const ymd = addDays(state.stripStart, i), I = info(ymd), O = outlook(ymd);
     const sel = same(ymd, state.sel), isToday = same(ymd, state.today);
-    let dots = ""; for (let j = 1; j <= 5; j++) dots += `<i class="${j <= I.stars ? "on" : ""}"></i>`;
-    html += `<button type="button" class="day${isToday ? " is-today" : ""}" aria-pressed="${sel}" data-k="${keyOf(ymd)}" aria-label="${dayLabel(ymd)}, ${I.name}, ${WORDS[I.stars - 1]}">
+    let dots = ""; for (let j = 1; j <= 5; j++) dots += `<i class="${j <= O.stars ? "on" : ""}"></i>`;
+    html += `<button type="button" class="day${isToday ? " is-today" : ""}" aria-pressed="${sel}" data-k="${keyOf(ymd)}" aria-label="${dayLabel(ymd)}, ${I.name}, ${WORDS[O.stars - 1]}">
       <span class="dow">${isToday ? "Today" : fmtDow.format(Date.UTC(ymd[0], ymd[1] - 1, ymd[2]))}</span>
       <span class="dnum">${ymd[2]}</span>${moonSVG(I.phase, 20)}<span class="dots">${dots}</span></button>`;
   }
@@ -1104,7 +1227,18 @@ function renderDay() {
   $("dayEyebrow").textContent = isToday ? "Today" : offset === 1 ? "Tomorrow" : offset > 0 ? `In ${offset} days` : offset === -1 ? "Yesterday" : `${-offset} days ago`;
   $("dayTitle").textContent = dayLabel(state.sel);
   $("dayPhase").innerHTML = `${moonSVG(I.phase, 22)}<span>${I.name} · ${Math.round(I.lit * 100)}% lit</span>`;
-  $("dayRating").innerHTML = `${starsHTML(I.stars)}<span class="rating-word">${WORDS[I.stars - 1]}</span><span class="sr">${I.stars} of 5</span>`;
+  const O = outlook(state.sel);
+  $("dayRating").innerHTML = `${starsHTML(O.stars)}<span class="rating-word">${WORDS[O.stars - 1]}</span><span class="sr">${O.stars} of 5</span>`;
+  const chips = O.why.slice(0, 6).map(([sg, t]) => `<span class="chip${sg > 0 ? " up" : sg < 0 ? " down" : ""}">${sg > 0 ? "+" : sg < 0 ? "−" : "•"} ${esc(t)}</span>`);
+  if (!O.full) {
+    const fs = state.fc.status;
+    const msg = O.past ? "Past day: moon and tide only"
+      : fs === "loading" || fs === "idle" ? "Loading the weather…"
+      : fs === "ok" ? "Weather not in the forecast yet, so capped at 3 stars"
+      : "Weather unavailable, so capped at 3 stars";
+    chips.push(`<span class="chip">${msg}</span>`);
+  }
+  $("dayWhy").innerHTML = chips.join("");
   const f = (k, v) => `<div><dt>${k}</dt><dd>${v ? T(v) : "None"}</dd></div>`;
   $("facts").innerHTML = f("Sunrise", I.sunrise) + f("Sunset", I.sunset) + f("Moonrise", I.moonrise) + f("Moonset", I.moonset);
   const bestW = renderPlan(I, isToday, now);
@@ -1115,7 +1249,7 @@ function renderDay() {
     const sunTag = w.sun ? ` · <b>at ${w.sun}</b>` : "";
     const p = w.b > now ? forecastAt(w.c) : null;
     const wx = p && p.hi != null ? ` · <span class="wx">wind ${esc(windTxt(p))}</span>` : "";
-    const best = w === bestW ? ` · <span class="best-tag">Best bet</span>` : "";
+    const best = w === bestW ? ` · <span class="best-tag">${bestLabel()}</span>` : "";
     const span = w.a < I.start ? ` · <span class="span">started ${prevD} night</span>`
       : w.b > I.end ? ` · <span class="span">runs into ${nextD}</span>` : "";
     return `<li class="win ${w.kind} ${st.cls}"><span class="kind">${w.kind}</span>
@@ -1438,7 +1572,7 @@ function renderPlan(I, isToday, now) {
     const isBest = p === best;
     return `<li class="plan ${w.kind} ${st.cls}${isBest ? " is-best" : ""}">
       <div class="plan-head"><span class="kind">${w.kind}</span><span class="time">${range(w.a, w.b)}</span><span class="status">${st.text}</span></div>
-      <p class="cond">${isBest ? `<span class="best-tag">Best bet</span>` : ""}${esc(conds)}</p>
+      <p class="cond">${isBest ? `<span class="best-tag">${bestLabel()}</span>` : ""}${esc(conds)}</p>
       <dl class="plan-lines">
         <div><dt>Where</dt><dd>${esc(whereFor(type, stage, light, wind, temp, wn ? wn.covers : {}))}</dd></div>
         <div><dt>Throw</dt><dd>${esc(throwFor(type, stage, light, temp, state.sel))}</dd></div>
@@ -1470,22 +1604,483 @@ $("spotNotes").addEventListener("input", e => {
   }, 400);
 });
 
+// ---------- Day outlook: moon + tide + weather ----------
+// The moon gets a small weight (the evidence for solunar timing is mixed). Tide movement, wind,
+// fronts and cold count more, and a post-front north wind or a blow caps the day no matter the moon.
+function outlook(ymd) {
+  const I = info(ymd), now = Date.now(), isToday = same(ymd, state.today);
+  const why = [];
+  let s = 0, cap = 5;
+
+  // Moon
+  if (I.near <= 1.5) { s += 1; why.push([1, I.nearType === "new" ? "New moon" : "Full moon"]); }
+  else if (I.near <= 3) s += 0.5;
+  const sunW = I.windows.filter(w => w.sun);
+  if (sunW.length) { s += sunW.some(w => w.kind === "major") ? 0.75 : 0.5; why.push([1, `Moon window at ${sunW[0].sun}`]); }
+  if (I.dist < 365000) s += 0.25;
+
+  // Tide movement
+  const ts = tideStrength(ymd);
+  if (ts.word === "Strong") { s += ts.real ? 1 : 0.5; why.push([1, ts.real ? "Strong tide" : "Strong tide (estimate)"]); }
+  else if (ts.word === "Weak") { s -= ts.real ? 0.75 : 0.5; why.push([-1, ts.real ? "Weak tide" : "Weak tide (estimate)"]); }
+  else if (ts.real) s += 0.25;
+
+  // Weather (NWS hourly forecast, daylight hours; the rest of today if it's already dark)
+  let full = false, medWind = null, storms = false;
+  const P = state.fc.status === "ok" ? state.fc.periods : null;
+  if (P && I.end > now) {
+    let a = I.sunrise || I.start + 6 * HOUR;
+    const b = I.sunset || I.start + 18 * HOUR;
+    if (isToday) a = Math.max(a, now);
+    let span = P.filter(p => p.end > a && p.t < b && p.hi != null);
+    if (isToday && !span.length) span = P.filter(p => p.end > now && p.t < I.end && p.hi != null);
+    if (span.length) {
+      full = true;
+      const m = ymd[1], coldSeason = m >= 10 || m <= 4;
+      const his = span.map(p => p.hi).sort((x, y) => x - y), med = his[Math.floor(his.length / 2)];
+      medWind = med;
+      const avgHi = span.reduce((t, p) => t + p.hi, 0) / span.length;
+      const n = Math.max(1, Math.floor(span.length / 3));
+      const gE = windGroup(meanDir(span.slice(0, n))), gL = windGroup(meanDir(span.slice(-n))), g = windGroup(meanDir(span));
+      const front = gL === "north" && gE !== "" && gE !== "north" && avgHi >= 8;
+      const postFront = !front && g === "north" && avgHi >= 10 && coldSeason;
+      if (front) { s -= 0.25; why.push([0, "Front arriving: fish before it"]); }
+      if (postFront) { s -= 1.5; cap = Math.min(cap, 2); why.push([-1, "North wind after a front"]); }
+      if (med >= 20) { s -= 2; cap = Math.min(cap, 2); why.push([-1, `Strong wind, ${med} mph`]); }
+      else if (med >= 16) { s -= 1; why.push([-1, `Windy, ${med} mph`]); }
+      else if (med >= 5 && !postFront) { s += 0.5; why.push([1, "Good breeze"]); }
+      const temps = span.map(p => p.temp).filter(v => v != null);
+      const maxT = temps.length ? Math.max(...temps) : null;
+      const pv = info(addDays(ymd, -1));
+      const prev = P.filter(p => p.t >= (pv.sunrise || pv.start + 6 * HOUR) && p.t < (pv.sunset || pv.start + 18 * HOUR)).map(p => p.temp).filter(v => v != null);
+      if (maxT != null && prev.length >= 4 && Math.max(...prev) - maxT >= 10) { s -= 0.5; why.push([-1, "Temperature dropping"]); }
+      else if (maxT != null && maxT < 55) { s -= 0.5; why.push([-1, "Cold day"]); }
+      if (span.some(p => /thunder/i.test(p.short))) { s -= 1; cap = Math.min(cap, 3); storms = true; why.push([-1, "Thunderstorms"]); }
+    }
+  }
+
+  // Pressure trend, clouds and recent rain (Open-Meteo model; NOAA gauge pressure for today when available)
+  const W = state.wx.status === "ok" ? state.wx : null;
+  if (I.end > now) {
+    const a0 = I.sunrise || I.start + 6 * HOUR, b0 = I.sunset || I.start + 18 * HOUR;
+    const LP = isToday && state.live.status === "ok" ? state.live.pres : null;
+    let dP = LP && LP.d24 != null ? LP.d24 : null;
+    if (dP == null && W) {
+      const pT = seriesMean(W.t, W.p, a0, b0), pY = seriesMean(W.t, W.p, a0 - DAY, b0 - DAY);
+      if (pT != null && pY != null) dP = pT - pY;
+    }
+    if (dP != null && dP >= 4) { s -= 0.5; why.push([-1, `Pressure rising, +${Math.round(dP)} mb in a day`]); }
+    else if (dP != null && dP <= -4 && !storms) { s += 0.25; why.push([1, `Pressure falling, ${Math.round(dP)} mb in a day`]); }
+    if (W) {
+      const cloud = seriesMean(W.t, W.c, a0, b0);
+      if (cloud != null && cloud >= 70 && (medWind == null || medWind < 16)) { s += 0.25; why.push([1, "Overcast"]); }
+      else if (cloud != null && cloud <= 15 && medWind != null && medWind < 6) { s -= 0.25; why.push([-1, "Bright and calm"]); }
+      const rain = seriesSum(W.t, W.r, I.start - 72 * HOUR, a0);
+      if (rain != null && rain >= 1.5) { s -= 0.5; why.push([-1, `Heavy rain lately, ${rain.toFixed(1)} in`]); }
+    }
+  }
+
+  // Live gauges (today only)
+  if (isToday && state.live.status === "ok") {
+    const L = state.live;
+    const TT = L.tempTrend;
+    if (TT && TT.d48 != null) {
+      if (TT.d48 <= -4) { s -= 1; cap = Math.min(cap, 3); why.push([-1, `Water cooled ${Math.round(-TT.d48)}°F in 2 days`]); }
+      else if (TT.d48 <= -2) { s -= 0.5; why.push([-1, `Water cooled ${Math.round(-TT.d48)}°F in 2 days`]); }
+      else if (TT.d48 >= 3 && TT.cur < 75) { s += 0.5; why.push([1, `Water warming, +${Math.round(TT.d48)}°F in 2 days`]); }
+    }
+    if (L.level && L.levelPred != null && +L.level.d.v - L.levelPred <= -0.5) { s -= 0.5; why.push([-1, "Water below normal"]); }
+    if (L.temp && +L.temp.d.v < 60) { s -= 0.5; why.push([-1, `Cold water, ${Math.round(+L.temp.d.v)}°F`]); }
+  }
+
+  let stars = s >= 3 ? 5 : s >= 2 ? 4 : s >= 1 ? 3 : s >= 0 ? 2 : 1;
+  if (!full) stars = Math.min(stars, 3); // without the weather, never better than "Fair"
+  stars = Math.max(1, Math.min(cap, stars));
+  return { stars, score: s, why, full, past: I.end <= now };
+}
+const bestLabel = () => outlook(state.sel).stars <= 2 ? "Best chance" : "Best bet";
+
 function renderBest() {
   const days = [];
-  for (let i = 0; i < 14; i++) { const ymd = addDays(state.today, i); days.push({ ymd, I: info(ymd) }); }
-  days.sort((a, b) => b.I.score - a.I.score || diffDays(b.ymd, a.ymd));
-  $("best").innerHTML = days.slice(0, 3).map(({ ymd, I }) => {
-    const sunW = I.windows.find(w => w.sun);
-    const extra = sunW ? ` · ${sunW.kind} at ${sunW.sun}` : "";
-    return `<li><button type="button" data-k="${keyOf(ymd)}" aria-pressed="${same(ymd, state.sel)}">${moonSVG(I.phase, 22)}<span><span class="bd">${dayLabel(ymd)}</span><span class="bp">${I.event || I.name}${extra}</span></span>${starsHTML(I.stars)}</button></li>`;
+  for (let i = 0; i < 14; i++) { const ymd = addDays(state.today, i); days.push({ ymd, I: info(ymd), O: outlook(ymd) }); }
+  days.sort((a, b) => b.O.stars - a.O.stars || (b.O.full - a.O.full) || b.O.score - a.O.score || diffDays(b.ymd, a.ymd));
+  $("best").innerHTML = days.slice(0, 3).map(({ ymd, I, O }) => {
+    const top = O.why.find(r => r[0] > 0);
+    const extra = top ? ` · ${top[1]}` : "";
+    return `<li><button type="button" data-k="${keyOf(ymd)}" aria-pressed="${same(ymd, state.sel)}">${moonSVG(I.phase, 22)}<span><span class="bd">${dayLabel(ymd)}</span><span class="bp">${I.event || I.name}${extra}${O.full ? "" : " · no weather yet"}</span></span>${starsHTML(O.stars)}</button></li>`;
   }).join("");
 }
+// ---------- History series: NOAA gauges and the Open-Meteo model ----------
+async function noaaSeries(product, stationId, from, to) {
+  const p = { product, station: stationId, begin_date: gmtStamp(from), end_date: gmtStamp(to) };
+  if (product === "water_level") p.datum = "MLLW";
+  const j = await fetchJSON(noaaUrl(p), 10 * MIN);
+  const d = j && Array.isArray(j.data) ? j.data : [];
+  const out = [];
+  for (const r of d) {
+    const raw = product === "wind" ? r.s : r.v;
+    if (raw === undefined || raw === null || raw === "" || !isFinite(+raw)) continue;
+    out.push({ t: parseGMT(r.t), v: +raw, g: r.g !== undefined && r.g !== "" && isFinite(+r.g) ? +r.g : null, deg: r.d !== undefined && r.d !== "" && isFinite(+r.d) ? +r.d : null });
+  }
+  return out;
+}
+// First station in the list that has enough readings for the product.
+async function seriesNear(product, list, from, to, minPts = 3) {
+  for (const s of list) {
+    try { const d = await noaaSeries(product, s.id, from, to); if (d.length >= minPts) return { station: s, data: d }; }
+    catch (e) { if (e instanceof NetError) throw e; }
+  }
+  return null;
+}
+function valueAt(data, t, tol = 90 * MIN) {
+  let best = null, bd = Infinity;
+  for (const r of data) { const dd = Math.abs(r.t - t); if (dd < bd) { bd = dd; best = r; } }
+  return best && bd <= tol ? best.v : null;
+}
+function seriesMean(ts, vs, a, b) {
+  let s = 0, n = 0;
+  for (let i = 0; i < ts.length; i++) if (ts[i] >= a && ts[i] < b && vs[i] != null) { s += vs[i]; n++; }
+  return n ? s / n : null;
+}
+function seriesSum(ts, vs, a, b) {
+  let s = 0, n = 0;
+  for (let i = 0; i < ts.length; i++) if (ts[i] >= a && ts[i] < b && vs[i] != null) { s += vs[i]; n++; }
+  return n ? s : null;
+}
+function wxAt(ts, vs, t) {
+  let bi = -1, bd = Infinity;
+  for (let i = 0; i < ts.length; i++) { const d = Math.abs(ts[i] - t); if (d < bd && vs[i] != null) { bd = d; bi = i; } }
+  return bi >= 0 && bd <= 2 * HOUR ? vs[bi] : null;
+}
+// Open-Meteo (free for personal, non-commercial use). Past days come from the same endpoint up to ~3 months back.
+async function omFetch(lat, lng, pastDays, futureDays) {
+  const url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(4) + "&longitude=" + lng.toFixed(4)
+    + "&hourly=pressure_msl,cloud_cover,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m"
+    + `&past_days=${pastDays}&forecast_days=${futureDays}&precipitation_unit=inch&wind_speed_unit=mph&timeformat=unixtime&timezone=GMT`;
+  const j = await fetchJSON(url, 30 * MIN);
+  const h = j && j.hourly;
+  if (!h || !Array.isArray(h.time)) throw new Error((j && j.reason) || "No weather data");
+  return { t: h.time.map(s => s * 1000), p: h.pressure_msl || [], c: h.cloud_cover || [], r: h.precipitation || [], ws: h.wind_speed_10m || [], wd: h.wind_direction_10m || [], wg: h.wind_gusts_10m || [] };
+}
+async function loadWx() {
+  const key = `${state.spot.lat.toFixed(2)},${state.spot.lng.toFixed(2)}`;
+  if (state.wx.key === key && state.wx.status !== "idle") return;
+  const tok = (state.wx = { key, status: "loading" });
+  try {
+    const d = await omFetch(state.spot.lat, state.spot.lng, 5, 14);
+    if (state.wx !== tok) return;
+    state.wx = { key, status: "ok", ...d };
+  } catch (e) {
+    if (state.wx !== tok) return;
+    state.wx = { key, status: e instanceof NetError ? "offline" : "error" };
+  }
+  renderPressureTile(); renderDay(); renderStrip(); renderBest();
+}
+
+// ---------- Trip log ----------
+const LOG_KEY = "stp-log";
+const RESULTS = ["Skunked", "A few", "Good", "Great"];
+const SPECIES = ["Speckled trout", "Redfish", "Black drum", "Flounder", "Sheepshead", "Croaker", "Gafftop", "Other"];
+const BAITS = ["Live shrimp", "Dead shrimp", "Cut bait", "Soft plastic", "Topwater", "Spoon", "Other"];
+function loadLog() { try { const a = JSON.parse(localStorage.getItem(LOG_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(tripLog)); return true; } catch (e) { return false; } }
+let tripLog = loadLog();
+let showAllTrips = false, confirmDel = null;
+
+const fmtLogDay = new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" });
+const fmtLogDayY = new Intl.DateTimeFormat("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric" });
+const logDay = ms => tzParts(ms).year === state.today[0] ? fmtLogDay.format(ms) : fmtLogDayY.format(ms);
+const fmtISODay = ms => { const p = tzParts(ms); return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`; };
+const fmtHM = ms => { const p = tzParts(ms); return `${pad2(p.hour)}:${pad2(p.minute)}`; };
+// Local wall-clock time in Central Time to a timestamp (handles daylight saving).
+function localTime(y, m, d, h, mi) {
+  const base = localMidnight(y, m, d);
+  let t = base + (h * 60 + mi) * MIN;
+  t += (tzOffset(base) - tzOffset(t)) * MIN;
+  return t;
+}
+function tripSpotType(sp) {
+  const key = sp.id ? sp.id : `c:${sp.lat.toFixed(4)},${sp.lng.toFixed(4)}`;
+  const t = readMap("stp-types")[key] || (sp.id ? SPOT_TYPES[sp.id] : "shore");
+  return TYPE_INFO[t] ? t : "shore";
+}
+
+function choiceButtons(id, items, multi) {
+  $(id).innerHTML = items.map((t, i) => `<button type="button" class="choice" aria-pressed="false" data-v="${i}">${esc(t)}</button>`).join("");
+  $(id).dataset.multi = multi ? "1" : "";
+}
+function pressed(id) { return [...$(id).querySelectorAll('.choice[aria-pressed="true"]')].map(b => +b.dataset.v); }
+
+function openLogForm(open) {
+  $("logForm").hidden = !open;
+  if (!open) return;
+  const cur = state.spot;
+  const opts = cur.custom ? [`<option value="custom" selected>Custom spot (${cur.lat.toFixed(3)}, ${cur.lng.toFixed(3)})</option>`] : [];
+  SPOTS.forEach(s => opts.push(`<option value="${s.id}"${!cur.custom && s.id === cur.id ? " selected" : ""}>${esc(s.name)} · ${esc(s.town)}</option>`));
+  $("logSpot").innerHTML = opts.join("");
+  const end = Math.floor(Date.now() / (15 * MIN)) * 15 * MIN, start = end - 2 * HOUR;
+  $("logDate").value = fmtISODay(start);
+  $("logStart").value = fmtHM(start);
+  $("logEnd").value = fmtHM(end);
+  choiceButtons("logResult", RESULTS, false);
+  choiceButtons("logSpecies", SPECIES, true);
+  choiceButtons("logBait", BAITS, true);
+  $("logNotes").value = "";
+  $("logErr").textContent = "";
+  $("tripLog").scrollIntoView({ block: "start" });
+}
+
+async function captureConditions(e) {
+  const a = e.start, b = e.end, mid = (a + b) / 2, c = { v: 1 };
+  const st = stationById(e.station) || stationsByDistance(e.spot.lat, e.spot.lng)[0];
+  const list = [st, ...stationsByDistance(e.spot.lat, e.spot.lng).filter(s => s.id !== st.id && s.km < 60)].slice(0, 6);
+  let net = 0, tries = 0;
+  const safe = async f => { tries++; try { return await f(); } catch (err) { if (err instanceof NetError) net++; return null; } };
+  const daysBack = Math.min(92, Math.max(1, Math.ceil((Date.now() - (a - 72 * HOUR)) / DAY) + 1));
+  const [ex, wind, lvl, wt, pr, om] = await Promise.all([
+    safe(() => tideExtremes(st.id, a - DAY, b + DAY)),
+    safe(() => seriesNear("wind", list, a, b)),
+    safe(() => seriesNear("water_level", list, a, b)),
+    safe(() => seriesNear("water_temperature", list, mid - 50 * HOUR, b)),
+    safe(() => seriesNear("air_pressure", list, mid - 26 * HOUR, b)),
+    safe(() => omFetch(e.spot.lat, e.spot.lng, daysBack, 1)),
+  ]);
+
+  if (ex && ex.length) {
+    const stg = tideStage(ex, { a, b, c: mid });
+    const ha = tideAt(ex, a), hb = tideAt(ex, b);
+    const ds = localMidnight(...ymdOf(mid)), de = localMidnight(...addDays(ymdOf(mid), 1));
+    const r = dayRange(ex, ds, de);
+    c.tide = { station: st.id, stage: stg ? stg.kind : null, text: stg ? stg.text : "", move: ha != null && hb != null ? +(hb - ha).toFixed(2) : null, dayRange: r == null ? null : +r.toFixed(1) };
+  }
+  if (wind) {
+    const d = wind.data, kn = d.reduce((s, r) => s + r.v, 0) / d.length;
+    const gs = d.map(r => r.g).filter(v => v != null);
+    let x = 0, y = 0; d.forEach(r => { if (r.deg != null) { x += Math.sin(r.deg * RAD) * (r.v || 1); y += Math.cos(r.deg * RAD) * (r.v || 1); } });
+    const dir = x || y ? DIR16[Math.round(((Math.atan2(x, y) / RAD + 360) % 360) / 22.5) % 16] : "";
+    c.wind = { src: "gauge", station: wind.station.id, mph: +(kn * 1.15078).toFixed(1), gust: gs.length ? Math.round(Math.max(...gs) * 1.15078) : null, dir };
+  } else if (om) {
+    const mph = seriesMean(om.t, om.ws, a - 30 * MIN, b + 30 * MIN);
+    if (mph != null) {
+      let x = 0, y = 0; om.t.forEach((t, i) => { if (t >= a - 30 * MIN && t < b + 30 * MIN && om.wd[i] != null) { x += Math.sin(om.wd[i] * RAD); y += Math.cos(om.wd[i] * RAD); } });
+      const dir = x || y ? DIR16[Math.round(((Math.atan2(x, y) / RAD + 360) % 360) / 22.5) % 16] : "";
+      const g = om.wg.filter((v, i) => om.t[i] >= a - 30 * MIN && om.t[i] < b + 30 * MIN && v != null);
+      c.wind = { src: "model", mph: +mph.toFixed(1), gust: g.length ? Math.round(Math.max(...g)) : null, dir };
+    }
+  }
+  if (lvl) {
+    let ex2 = lvl.station.id === st.id ? ex : null;
+    if (!ex2) ex2 = await safe(() => tideExtremes(lvl.station.id, a - DAY, b + DAY));
+    const diffs = ex2 ? lvl.data.map(r => { const p = tideAt(ex2, r.t); return p == null ? null : r.v - p; }).filter(v => v != null) : [];
+    const obs = lvl.data.reduce((s, r) => s + r.v, 0) / lvl.data.length;
+    c.level = { station: lvl.station.id, obs: +obs.toFixed(2), anomaly: diffs.length ? +(diffs.reduce((s, v) => s + v, 0) / diffs.length).toFixed(2) : null };
+  }
+  if (wt) {
+    const cur = valueAt(wt.data, mid, 2 * HOUR), v24 = valueAt(wt.data, mid - 24 * HOUR, 2 * HOUR), v48 = valueAt(wt.data, mid - 48 * HOUR, 2 * HOUR);
+    if (cur != null) c.water = { station: wt.station.id, temp: +cur.toFixed(1), d24: v24 == null ? null : +(cur - v24).toFixed(1), d48: v48 == null ? null : +(cur - v48).toFixed(1) };
+  }
+  if (pr) {
+    const cur = valueAt(pr.data, mid, 2 * HOUR), v3 = valueAt(pr.data, mid - 3 * HOUR, 2 * HOUR), v24 = valueAt(pr.data, mid - 24 * HOUR, 2 * HOUR);
+    if (cur != null) c.pressure = { src: "gauge", station: pr.station.id, mb: +cur.toFixed(1), d3: v3 == null ? null : +(cur - v3).toFixed(1), d24: v24 == null ? null : +(cur - v24).toFixed(1) };
+  }
+  if (!c.pressure && om) {
+    const cur = wxAt(om.t, om.p, mid), v3 = wxAt(om.t, om.p, mid - 3 * HOUR), v24 = wxAt(om.t, om.p, mid - 24 * HOUR);
+    if (cur != null) c.pressure = { src: "model", mb: +cur.toFixed(1), d3: v3 == null ? null : +(cur - v3).toFixed(1), d24: v24 == null ? null : +(cur - v24).toFixed(1) };
+  }
+  if (om) {
+    const cl = seriesMean(om.t, om.c, a - 30 * MIN, b + 30 * MIN), rn = seriesSum(om.t, om.r, a - 72 * HOUR, a);
+    if (cl != null) c.cloud = Math.round(cl);
+    if (rn != null) c.rain72 = +rn.toFixed(2);
+  }
+
+  // Moon, solunar windows and light, figured for the trip's spot.
+  const ymd = ymdOf(mid);
+  let D;
+  setLocation(e.spot.lat, e.spot.lng);
+  try { D = dayInfo(...ymd); } finally { setLocation(state.spot.lat, state.spot.lng); }
+  const over = (x1, x2) => Math.max(0, Math.min(b, x2) - Math.max(a, x1)) / MIN;
+  c.moon = { phase: D.name, lit: Math.round(D.lit * 100), near: +D.near.toFixed(1), nearType: D.nearType };
+  c.solunar = {
+    major: Math.round(D.all.filter(w => w.kind === "major").reduce((s, w) => s + over(w.a, w.b), 0)),
+    minor: Math.round(D.all.filter(w => w.kind === "minor").reduce((s, w) => s + over(w.a, w.b), 0)),
+  };
+  c.light = {
+    dawn: D.sunrise ? Math.round(over(D.sunrise - HOUR, D.sunrise + HOUR)) : 0,
+    dusk: D.sunset ? Math.round(over(D.sunset - HOUR, D.sunset + HOUR)) : 0,
+    night: Math.round((b - a) / MIN - (D.sunrise && D.sunset ? over(D.sunrise, D.sunset) : 0)),
+  };
+  c.month = ymd[1];
+  c.offline = net > 0 && !ex && !wind && !wt && !pr && !om; // nothing reachable: try again later
+  return c;
+}
+
+const capturing = new Set();
+async function captureFor(id) {
+  if (capturing.has(id)) return;
+  const e = tripLog.find(t => t.id === id);
+  if (!e) return;
+  capturing.add(id);
+  try {
+    const c = await captureConditions(e);
+    const live = tripLog.find(t => t.id === id);
+    if (!live) return;
+    if (c.offline) { live.condStatus = "offline"; }
+    else { live.cond = c; live.condStatus = "ok"; }
+    saveLog();
+  } catch (err) {
+    const live = tripLog.find(t => t.id === id);
+    if (live) { live.condStatus = "offline"; saveLog(); }
+  } finally {
+    capturing.delete(id);
+    renderLog();
+  }
+}
+async function retryPending() {
+  for (const t of tripLog.filter(t => t.condStatus !== "ok")) await captureFor(t.id);
+}
+
+function condBits(c) {
+  if (!c) return [];
+  const out = [];
+  if (c.tide && c.tide.stage) {
+    const w = { rising: "Rising tide", falling: "Falling tide", turnHigh: "High tide turning", turnLow: "Low tide turning", flat: "Slack tide" }[c.tide.stage];
+    out.push(w + (c.tide.move != null && Math.abs(c.tide.move) >= 0.05 ? ` ${Math.abs(c.tide.move).toFixed(1)} ft` : ""));
+  }
+  if (c.wind) out.push(`${c.wind.dir} ${Math.round(c.wind.mph)} mph`.trim());
+  if (c.water) out.push(`water ${Math.round(c.water.temp)}°F` + (c.water.d48 != null && Math.abs(c.water.d48) >= 1 ? ` (${c.water.d48 > 0 ? "+" : "−"}${Math.abs(Math.round(c.water.d48))} in 2 days)` : ""));
+  if (c.pressure) { const d = c.pressure.d24; out.push(`${Math.round(c.pressure.mb)} mb ${d == null ? "" : d >= 1.5 ? "rising" : d <= -1.5 ? "falling" : "steady"}`.trim()); }
+  if (c.level && c.level.anomaly != null && Math.abs(c.level.anomaly) >= 0.3) out.push(`water ${Math.abs(c.level.anomaly).toFixed(1)} ft ${c.level.anomaly < 0 ? "low" : "high"}`);
+  if (c.cloud != null) out.push(c.cloud >= 70 ? "overcast" : c.cloud <= 20 ? "clear" : "partly cloudy");
+  if (c.rain72 != null && c.rain72 >= 0.5) out.push(`${c.rain72.toFixed(1)} in rain prior 3 days`);
+  if (c.moon) out.push(c.moon.phase + (c.solunar && c.solunar.major > 0 ? ", in a major window" : c.solunar && c.solunar.minor > 0 ? ", in a minor window" : ""));
+  if (c.light) { if (c.light.dawn >= 30) out.push("at sunrise"); else if (c.light.dusk >= 30) out.push("at sunset"); else if (c.light.night >= 60) out.push("at night"); }
+  return out;
+}
+function renderLog() {
+  const n = tripLog.length, fish = tripLog.filter(t => t.result > 0).length;
+  $("logStats").textContent = n
+    ? `${n} trip${n === 1 ? "" : "s"} logged · ${fish} with fish. Keep logging the slow days too: the app learns most from comparing good trips with bad ones.`
+    : "No trips yet. Log every trip, even the slow ones. The app learns most from comparing good days with bad ones.";
+  const list = showAllTrips ? tripLog : tripLog.slice(0, 8);
+  $("trips").innerHTML = list.map(t => {
+    const caught = t.species && t.species.length ? t.species.map(i => SPECIES[i]).join(", ") : "nothing";
+    const used = t.baits && t.baits.length ? ` · used ${t.baits.map(i => BAITS[i]).join(", ")}` : "";
+    const bits = condBits(t.cond);
+    const cond = t.condStatus === "ok" ? (bits.length ? bits.join(" · ") : "No conditions found for this time")
+      : capturing.has(t.id) ? "Getting the conditions…" : "Conditions not saved yet. They'll be fetched next time you're online.";
+    const del = confirmDel === t.id
+      ? `<span>Delete this trip?</span><button class="linkbtn danger" type="button" data-del-yes="${t.id}">Yes, delete</button><button class="linkbtn" type="button" data-del-no="1">Keep it</button>`
+      : `<button class="linkbtn" type="button" data-del="${t.id}">Delete</button>`;
+    return `<li class="trip">
+      <div class="trip-head"><span><b>${logDay(t.start)}</b> · ${range(t.start, t.end)}</span><span class="res res-${t.result}">${RESULTS[t.result]}</span></div>
+      <div class="tn">${esc(t.spot.name)} · caught ${esc(caught)}${esc(used)}</div>
+      <div class="tc">${esc(cond)}</div>
+      ${t.notes ? `<div class="tn">${esc(t.notes)}</div>` : ""}
+      <div class="trip-actions">${del}</div></li>`;
+  }).join("");
+  $("tripsMore").hidden = n <= 8;
+  $("tripsMore").textContent = showAllTrips ? "Show fewer" : `Show all ${n} trips`;
+}
+
+function download(name, text, type) {
+  const blob = new Blob([text], { type }), url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function toCSV() {
+  const cols = ["date", "start", "end", "spot", "result", "caught", "used", "tide", "tide_move_ft", "tide_day_range_ft", "wind_dir", "wind_mph", "gust_mph", "wind_source",
+    "water_temp_f", "water_temp_change_48h", "pressure_mb", "pressure_change_24h", "pressure_change_3h", "water_vs_forecast_ft", "cloud_pct", "rain_prior_72h_in",
+    "moon_phase", "moon_lit_pct", "minutes_in_major", "minutes_in_minor", "minutes_near_sunrise", "minutes_near_sunset", "minutes_at_night", "notes"];
+  const q = v => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+  const rows = tripLog.map(t => { const c = t.cond || {};
+    return [fmtISODay(t.start), fmtHM(t.start), fmtHM(t.end), t.spot.name, RESULTS[t.result], (t.species || []).map(i => SPECIES[i]).join("; "), (t.baits || []).map(i => BAITS[i]).join("; "),
+      c.tide && c.tide.stage, c.tide && c.tide.move, c.tide && c.tide.dayRange, c.wind && c.wind.dir, c.wind && c.wind.mph, c.wind && c.wind.gust, c.wind && c.wind.src,
+      c.water && c.water.temp, c.water && c.water.d48, c.pressure && c.pressure.mb, c.pressure && c.pressure.d24, c.pressure && c.pressure.d3, c.level && c.level.anomaly, c.cloud, c.rain72,
+      c.moon && c.moon.phase, c.moon && c.moon.lit, c.solunar && c.solunar.major, c.solunar && c.solunar.minor, c.light && c.light.dawn, c.light && c.light.dusk, c.light && c.light.night, t.notes].map(q).join(","); });
+  return [cols.join(","), ...rows].join("\n");
+}
+
+$("logForm").addEventListener("click", e => {
+  const b = e.target.closest(".choice");
+  if (!b) return;
+  const box = b.parentElement;
+  if (!box.dataset.multi) box.querySelectorAll(".choice").forEach(x => x.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", String(box.dataset.multi ? b.getAttribute("aria-pressed") !== "true" : true));
+});
+$("logForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const res = pressed("logResult")[0];
+  const err = m => { $("logErr").textContent = m; };
+  if (res == null) return err("Pick how it went, even if it was skunked.");
+  const dm = $("logDate").value.match(/^(\d{4})-(\d{2})-(\d{2})$/), sm = $("logStart").value.match(/^(\d{2}):(\d{2})/), em = $("logEnd").value.match(/^(\d{2}):(\d{2})/);
+  if (!dm || !sm || !em) return err("Enter the date and the times you fished.");
+  const [y, mo, d] = [+dm[1], +dm[2], +dm[3]];
+  const start = localTime(y, mo, d, +sm[1], +sm[2]);
+  let end = localTime(y, mo, d, +em[1], +em[2]);
+  if (end <= start) end += DAY; // fished past midnight
+  if (start > Date.now() + 10 * MIN) return err("That start time hasn't happened yet.");
+  if (end - start > 16 * HOUR) return err("A trip can be up to 16 hours. Log longer outings as two trips.");
+  const v = $("logSpot").value;
+  const sp = v === "custom" ? state.spot : SPOTS.find(s => s.id === v);
+  if (!sp) return err("Pick a spot.");
+  const spot = { id: sp.custom ? null : sp.id, name: sp.custom ? `Custom spot (${sp.lat.toFixed(3)}, ${sp.lng.toFixed(3)})` : sp.name, lat: sp.lat, lng: sp.lng };
+  spot.type = tripSpotType(spot);
+  const station = (sp.custom || sp.id === state.spot.id) ? state.station : sp.st;
+  const entry = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now(), spot, station, start, end: Math.min(end, Date.now() + 10 * MIN),
+    result: res, species: pressed("logSpecies"), baits: pressed("logBait"), notes: $("logNotes").value.trim().slice(0, 500), cond: null, condStatus: "pending" };
+  tripLog.push(entry);
+  tripLog.sort((p, q2) => q2.start - p.start);
+  const ok = saveLog();
+  openLogForm(false);
+  $("logMsg").textContent = ok ? "Trip saved. Getting the conditions for that time…" : "Couldn't save on this phone. Storage may be full or blocked.";
+  renderLog();
+  captureFor(entry.id).then(() => { const t = tripLog.find(x => x.id === entry.id); $("logMsg").textContent = t && t.condStatus === "ok" ? "Trip saved with its conditions." : "Trip saved. Conditions will be added next time you're online."; });
+});
+$("logCancel").addEventListener("click", () => openLogForm(false));
+$("logBtn").addEventListener("click", () => openLogForm(true));
+$("logOpen").addEventListener("click", () => openLogForm($("logForm").hidden));
+$("tripsMore").addEventListener("click", () => { showAllTrips = !showAllTrips; renderLog(); });
+$("trips").addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.del) { confirmDel = b.dataset.del; renderLog(); }
+  else if (b.dataset.delNo) { confirmDel = null; renderLog(); }
+  else if (b.dataset.delYes) { tripLog = tripLog.filter(t => t.id !== b.dataset.delYes); confirmDel = null; saveLog(); renderLog(); $("logMsg").textContent = "Trip deleted."; }
+});
+$("logBackup").addEventListener("click", () => {
+  download(`fishing-log-${keyOf(state.today)}.json`, JSON.stringify({ app: "solunar-tide-playbook", version: 1, exported: Date.now(), trips: tripLog }), "application/json");
+  $("logMsg").textContent = `Backup saved with ${tripLog.length} trips. Keep it somewhere safe, like Google Drive.`;
+});
+$("logCsv").addEventListener("click", () => {
+  download(`fishing-log-${keyOf(state.today)}.csv`, toCSV(), "text/csv");
+  $("logMsg").textContent = "Spreadsheet saved. It opens in Google Sheets or Excel.";
+});
+$("logRestore").addEventListener("change", e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const j = JSON.parse(r.result), arr = Array.isArray(j) ? j : j.trips;
+      if (!Array.isArray(arr)) throw new Error("no trips");
+      const valid = arr.filter(t => t && t.id && isFinite(t.start) && isFinite(t.end) && t.result >= 0 && t.result <= 3 && t.spot && isFinite(t.spot.lat));
+      const have = new Set(tripLog.map(t => t.id));
+      const fresh = valid.filter(t => !have.has(t.id));
+      tripLog = tripLog.concat(fresh).sort((p, q2) => q2.start - p.start);
+      saveLog(); renderLog();
+      $("logMsg").textContent = `Restored ${valid.length} trips (${fresh.length} new).`;
+    } catch (err) { $("logMsg").textContent = "That file isn't a trip log backup from this app."; }
+    e.target.value = "";
+  };
+  r.readAsText(f);
+});
+
 function renderClock() { $("clock").textContent = fmtClock.format(Date.now()) + " CT"; }
 
 function renderAll() {
   renderSpot(); renderStrip(); renderDay(); renderTides(); renderForecast(); renderSpotPanel(); renderBest();
   $("datePick").value = keyOf(state.sel);
-  loadTides(); loadLive(); loadForecast();
+  loadTides(); loadLive(); loadForecast(); loadWx();
 }
 function select(ymd, { recenter = false } = {}) {
   state.sel = ymd;
@@ -1504,7 +2099,7 @@ $("best").addEventListener("click", e => { const b = e.target.closest("button[da
 $("todayBtn").addEventListener("click", () => { state.stripStart = state.today; select(state.today); $("strip").scrollLeft = 0; });
 $("datePick").addEventListener("change", e => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) select(parseKey(e.target.value), { recenter: true }); });
 $("station").addEventListener("change", e => { state.station = e.target.value; saveSpot(); renderAll(); });
-$("refreshBtn").addEventListener("click", () => { loadLive(true); state.fc.key = ""; loadForecast(); });
+$("refreshBtn").addEventListener("click", () => { loadLive(true); state.fc.key = ""; loadForecast(); state.wx.key = ""; loadWx(); });
 $("spotToggle").addEventListener("click", () => openSpotPanel($("spotPanel").hidden));
 $("spotSearch").addEventListener("input", renderResults);
 $("spotSearch").addEventListener("keydown", e => {
@@ -1523,6 +2118,8 @@ setSpot(saved ? saved.spot : DEFAULT_SPOT, saved ? saved.station : DEFAULT_SPOT.
 state.sel = state.today; state.stripStart = state.today;
 renderClock();
 renderAll();
+renderLog();
+setTimeout(retryPending, 4000); // fill in conditions for trips logged while offline
 setInterval(() => {
   const t = ymdOf(Date.now());
   if (!same(t, state.today)) {

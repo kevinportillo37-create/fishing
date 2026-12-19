@@ -78,6 +78,8 @@ h1 span{color:var(--sun)}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media (min-width:640px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .live-head .tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.live-extra{margin-top:8px}
+.plan-night{font-size:14px;line-height:1.4;color:var(--muted);padding:2px 2px 0}
 .pill.primary{background:var(--sun);border-color:var(--sun);color:var(--sun-ink)}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
 .tile .label{font-size:11px;letter-spacing:.05em}
@@ -319,6 +321,7 @@ footer p{margin:0 0 6px}
       <div class="tile wait" id="tTemp"><p class="label">Water temp</p><p class="tv">--</p><p class="ts">Loading</p></div>
       <div class="tile wait" id="tPres"><p class="label">Pressure</p><p class="tv">--</p><p class="ts">Loading</p></div>
     </div>
+    <p class="small live-extra" id="liveExtra" hidden></p>
   </section>
 
   <section aria-label="Pick a day">
@@ -449,7 +452,7 @@ footer p{margin:0 0 6px}
 
   <footer>
     <p id="footLoc">All times are Central Time.</p>
-    <p>Major windows run one hour either side of the moon passing overhead or underfoot. Minor windows run 30 minutes either side of moonrise and moonset. Day ratings combine the moon, tide movement, and the wind, front, and temperature forecast. A north wind after a front or a strong blow caps the day at two stars, whatever the moon is doing. Without the weather (beyond about a week, or when the forecast can't load), ratings use only the moon and tide and top out at three stars.</p>
+    <p>Major windows run one hour either side of the moon passing overhead or underfoot. Minor windows run 30 minutes either side of moonrise and moonset. Day ratings combine the moon, tide movement, the wind, front, and temperature forecast, and water temperature, level, and salinity from NOAA gauges. A cold front is counted once. A north wind after a front or a strong blow caps the day at two stars, whatever the moon is doing. Without the weather (beyond about a week, or when the forecast can't load), ratings use only the moon and tide and top out at three stars.</p>
     <p>The game plan uses common Texas inshore patterns for fishing from land. They're rules of thumb, not guarantees. Check TPWD rules before keeping fish.</p>
     <p>Tide predictions, water level, wind, and water temperature come from NOAA Tides &amp; Currents. The forecast comes from the National Weather Service. Moon and sun times are calculated on your phone, so they work offline.</p>
   </footer>
@@ -787,6 +790,19 @@ function dayRange(ex, start, end) {
   return r != null ? r : pick(start - 6 * HOUR, end + 6 * HOUR);
 }
 
+// Biggest single rise or fall (one high to the next low, or low to the next high) that touches the day.
+function daySwing(ex, start, end) {
+  const r1 = v => Math.round(v * 10) / 10; // same rounding as the tide heights shown on screen
+  let best = null;
+  for (let i = 0; i < ex.length - 1; i++) {
+    const a = ex[i], b = ex[i + 1];
+    if (b.t < start || a.t >= end) continue;
+    const sw = Math.abs(r1(a.v) - r1(b.v));
+    if (best == null || sw > best) best = sw;
+  }
+  return best;
+}
+
 async function latestReading(product, stations) {
   for (const s of stations) {
     const params = { product, station: s.id, date: "latest" };
@@ -794,10 +810,10 @@ async function latestReading(product, stations) {
     try {
       const j = await fetchJSON(noaaUrl(params), 5 * MIN);
       const d = j && Array.isArray(j.data) ? j.data[j.data.length - 1] : null;
-      const val = d ? (product === "wind" ? d.s : d.v) : "";
+      const val = d ? (product === "wind" ? d.s : d.v !== undefined ? d.v : d.s) : "";
       if (d && val !== "" && isFinite(+val)) {
         const t = parseGMT(d.t);
-        if (Date.now() - t < 12 * HOUR) return { station: s, d, t };
+        if (Date.now() - t < 12 * HOUR) return { station: s, d, t, v: +val };
       }
     } catch (e) { if (e instanceof NetError) throw e; }
   }
@@ -898,11 +914,11 @@ function stripRanges() {
   const out = [];
   for (let i = 0; i < 14; i++) {
     const ymd = addDays(state.stripStart, i), I = info(ymd);
-    out.push({ ymd, I, range: ex ? dayRange(ex, I.start, I.end) : null });
+    out.push({ ymd, I, range: ex ? daySwing(ex, I.start, I.end) : null });
   }
   return out;
 }
-// Strength from real ranges compares each day with the two-week average at that station.
+// Strength from real tides compares each day's biggest swing with the two-week average at that station.
 function tideStrength(ymd) {
   const rows = stripRanges(), row = rows.find(r => same(r.ymd, ymd));
   const vals = rows.map(r => r.range).filter(v => v != null);
@@ -982,6 +998,7 @@ function renderLive() {
   if (L.status === "offline") {
     $("liveSrc").textContent = "Can't reach NOAA right now. Moon windows still work offline.";
     ["tWind", "tLevel", "tTemp", "tPres"].forEach(id => tile(id, null, "No connection"));
+    $("liveExtra").hidden = true;
     return;
   }
   renderPressureTile();
@@ -1001,10 +1018,13 @@ function renderLive() {
     } else tile("tLevel", `${obs.toFixed(1)}<small>ft</small>`, shortName(L.level.station));
   } else tile("tLevel", null, "No water gauge nearby");
   if (L.temp) {
-    const TT = L.tempTrend, d = TT && TT.d48;
-    const trend = d == null ? "" : Math.abs(d) < 1 ? "steady 2 days · " : `${d < 0 ? "↓" : "↑"} ${Math.abs(Math.round(d))}° in 2 days · `;
-    tile("tTemp", `${Math.round(+L.temp.d.v)}<small>°F</small>`, trend + shortName(L.temp.station), d != null && d <= -4);
+    const TT = L.tempTrend, d = TT && TT.dDay;
+    const trend = d == null ? "" : Math.abs(d) < 1 ? "steady since yesterday · " : `${d < 0 ? "↓" : "↑"} ${Math.abs(Math.round(d))}° since yesterday · `;
+    tile("tTemp", `${Math.round(+L.temp.d.v)}<small>°F</small>`, trend + shortName(L.temp.station), d != null && d <= -3);
   } else tile("tTemp", null, "No temp gauge nearby");
+  const SL = L.sal;
+  $("liveExtra").hidden = !SL;
+  if (SL) $("liveExtra").textContent = `Salinity ${SL.v.toFixed(0)} psu at ${shortName(SL.station)}` + (SL.v < 4 ? ": very fresh water" : SL.v < 8 ? ": fresher than normal" : "");
 }
 // Pressure: the NOAA gauge when one nearby reports it, otherwise the Open-Meteo model.
 function renderPressureTile() {
@@ -1029,8 +1049,10 @@ async function loadLive(force) {
   const sel = stationById(state.station);
   const list = [sel, ...stationsByDistance(state.spot.lat, state.spot.lng).filter(s => s.id !== sel.id && s.km < 60)].slice(0, 6);
   try {
-    const [wind, level, temp] = await Promise.all([
+    const salList = salinityList(state.spot.lat, state.spot.lng);
+    const [wind, level, temp, sal] = await Promise.all([
       latestReading("wind", list), latestReading("water_level", list), latestReading("water_temperature", list),
+      latestReading("salinity", salList).catch(() => null),
     ]);
     let levelPred = null;
     if (level) {
@@ -1039,13 +1061,15 @@ async function loadLive(force) {
     // Trends: water temperature over 2 days, air pressure over 3 and 24 hours.
     const now = Date.now();
     const [ts, ps] = await Promise.all([
-      seriesNear("water_temperature", temp ? [temp.station] : list, now - 50 * HOUR, now).catch(() => null),
+      seriesNear("water_temperature", temp ? [temp.station] : list, now - 74 * HOUR, now).catch(() => null),
       seriesNear("air_pressure", list, now - 26 * HOUR, now).catch(() => null),
     ]);
     let tempTrend = null, pres = null;
     if (ts) {
-      const cur = ts.data[ts.data.length - 1], v24 = valueAt(ts.data, cur.t - 24 * HOUR), v48 = valueAt(ts.data, cur.t - 48 * HOUR);
-      tempTrend = { station: ts.station, cur: cur.v, d24: v24 == null ? null : cur.v - v24, d48: v48 == null ? null : cur.v - v48 };
+      // Day over day: the last 24 hours' average vs the 24 hours before, so normal day/night swings don't count as a drop.
+      const cur = ts.data[ts.data.length - 1], t = cur.t + MIN;
+      const a0 = seriesAvg(ts.data, t - DAY, t), a1 = seriesAvg(ts.data, t - 2 * DAY, t - DAY), a2 = seriesAvg(ts.data, t - 3 * DAY, t - 2 * DAY);
+      tempTrend = { station: ts.station, cur: cur.v, dDay: a0 != null && a1 != null ? a0 - a1 : null, d2: a0 != null && a2 != null ? a0 - a2 : null };
     }
     if (ps) {
       const cur = ps.data[ps.data.length - 1];
@@ -1055,7 +1079,7 @@ async function loadLive(force) {
       }
     }
     if (state.live !== tok) return;
-    state.live = { key, status: "ok", wind, level, temp, levelPred, tempTrend, pres };
+    state.live = { key, status: "ok", wind, level, temp, levelPred, tempTrend, pres, sal };
   } catch (e) {
     if (state.live !== tok) return;
     state.live = { key, status: "offline" };
@@ -1126,7 +1150,7 @@ function renderTides() {
   const S = tideStrength(state.sel);
   $("tideBadge").textContent = status === "ok" ? "NOAA" : status === "loading" ? "Loading" : "Moon estimate";
   $("tideWord").textContent = S.word;
-  if (S.real) $("tideWhy").textContent = `${ft(S.range)} range at ${shortName(st)}`;
+  if (S.real) $("tideWhy").textContent = `biggest swing ${ft(S.range)} at ${shortName(st)}`;
   else {
     const decTxt = Math.abs(I.decDeg) < 4 ? "Moon near the equator" : `Moon ${Math.round(Math.abs(I.decDeg))}° ${I.decDeg > 0 ? "north" : "south"}`;
     $("tideWhy").textContent = decTxt + (I.near <= 2.5 ? `, near ${I.nearType} moon` : "");
@@ -1141,11 +1165,11 @@ function renderTides() {
   $("tideSpark").innerHTML = rows.map(r => {
     const sel = same(r.ymd, state.sel);
     const v = r.range != null ? r.range / maxR : r.I.tide;
-    const label = r.range != null ? `${ft(r.range)} range` : estWord(r.I.tide);
+    const label = r.range != null ? `biggest swing ${ft(r.range)}` : estWord(r.I.tide);
     return `<button type="button" class="${sel ? "sel" : ""}" data-k="${keyOf(r.ymd)}" aria-label="${dayLabel(r.ymd)}: ${label}"><span class="bar" style="height:${Math.round(8 + v * 38)}px"></span><span class="n">${r.ymd[2]}</span></button>`;
   }).join("");
   $("tideNote").textContent = status === "ok"
-    ? `Bars show each day's tide range at ${shortName(st)}, from NOAA predictions. Wind can push the real water well above or below these numbers.`
+    ? `Bars show each day's biggest tide swing (one high to the next low, or low to high) at ${shortName(st)}, from NOAA predictions. Wind can push the real water well above or below these numbers.`
     : status === "loading" ? "Loading NOAA predictions…"
       : status === "offline" ? "Can't reach NOAA, so this is an estimate from the moon. Texas tides run biggest when the moon swings far north or south."
         : "NOAA has no predictions for this station right now, so this is an estimate from the moon. Try a nearby station.";
@@ -1318,7 +1342,7 @@ const CAUTION = {
   sanluis: "San Luis Pass has strong, dangerous currents. Fish from the bank and don't wade.",
 };
 const TYPE_INFO = {
-  shore: { name: "Bay shoreline", read: "Look for drains, points, shell or rocks, and birds diving on bait." },
+  shore: { name: "Bay shoreline", read: "Look for drains, points, shell, and birds diving on bait. If there's hard structure (rocks, pilings, riprap), fish tight to it." },
   pier: { name: "Pier", read: "Fish hold on the pilings and along the shadow line. The deepest water is usually at the end." },
   jetty: { name: "Rock jetty or dike", read: "Fish hold tight to the rocks and along current seams. Watch your footing on wet rocks." },
   channel: { name: "Channel or pass", read: "Fish the drop-off where shallow water meets the channel, and the seams where fast and slow water meet." },
@@ -1393,7 +1417,8 @@ function whereFor(type, stage, light, wind, temp, covered = {}) {
   let s;
   switch (type) {
     case "jetty":
-      s = k === "falling" ? "The side where outgoing water rips past the rocks. Work the current seams."
+      s = temp < 60 || k === "falling" ? "The deeper side, worked slowly along the base of the rocks and the current seams."
+        : k === "rising" && (!wind || wind.hi == null || wind.hi < 12) ? "The shallower, protected side, where the incoming water first reaches it. A popping cork works well here."
         : k === "rising" ? "The side the incoming water hits first, especially near the tip."
         : slack ? "The tip and the deepest rocks. Slow down until the current starts again."
         : "Along the rocks and current seams, near the tip.";
@@ -1425,7 +1450,7 @@ function whereFor(type, stage, light, wind, temp, covered = {}) {
         : slack ? "Deeper water off the bank: the first drop-off and any pilings."
         : "Drains, points, and shell along the bank.";
   }
-  if (temp < 60 && (type === "shore" || type === "flats")) s = "Fish deeper: the first drop-off and channels. Sunny afternoons warm the shallows.";
+  if (temp < 60 && (type === "shore" || type === "flats")) s = "Fish deeper and slower: the first drop-off, channels, and the sheltered side of any rocks or pilings. Sunny afternoons warm the shallows.";
   // Only add wind advice the day's Wind line doesn't already give (e.g. the windows after a front passes).
   if (wind && wind.hi != null) {
     const northy = NORTHERLY.test(wind.dir) && wind.hi >= 12 && (type === "shore" || type === "flats");
@@ -1460,11 +1485,41 @@ function throwFor(type, stage, light, temp, ymd) {
   }
 }
 
-function planScore(w, stage, light, wind) {
+// How fast the water moves during a window, compared with that station's average rate.
+// About 1.5 at peak flow mid-tide, near 0 at slack.
+const rateCache = new WeakMap();
+function typicalRate(ex) {
+  if (rateCache.has(ex)) return rateCache.get(ex);
+  let sum = 0, n = 0;
+  for (let i = 0; i < ex.length - 1; i++) {
+    const h = (ex[i + 1].t - ex[i].t) / HOUR;
+    if (h > 0) { sum += Math.abs(ex[i + 1].v - ex[i].v) / h; n++; }
+  }
+  const r = n ? sum / n : null;
+  rateCache.set(ex, r);
+  return r;
+}
+function moveRatio(ex, w) {
+  if (!ex) return null;
+  const typ = typicalRate(ex);
+  let prev = tideAt(ex, w.a);
+  if (!typ || prev == null) return null;
+  let moved = 0;
+  for (let t = w.a + 10 * MIN; t <= w.b + 1; t += 10 * MIN) {
+    const v = tideAt(ex, t);
+    if (v == null) return null;
+    moved += Math.abs(v - prev); prev = v;
+  }
+  return moved / ((w.b - w.a) / HOUR) / typ;
+}
+function planScore(w, stage, light, wind, move) {
   let s = w.kind === "major" ? 2 : 1;
   if (light === "dawn" || light === "dusk") s += 2;
   const k = stage && stage.kind;
-  s += k === "falling" ? 1.5 : k === "rising" ? 1 : k === "flat" ? -0.5 : 0;
+  if (move != null) {
+    s += move >= 1.2 ? 1.5 : move >= 0.6 ? 0.75 : move < 0.35 ? -0.5 : 0;
+    if (k === "falling") s += 0.25;
+  } else s += k === "falling" ? 1.5 : k === "rising" ? 1 : k === "flat" ? -0.5 : 0;
   if (wind && wind.hi != null) s -= wind.hi >= 20 ? 2 : wind.hi >= 15 ? 1 : 0;
   return s;
 }
@@ -1560,17 +1615,20 @@ function renderPlan(I, isToday, now) {
   const plans = I.windows.map(w => {
     const light = lightOf(w, I), stage = tideStage(ex, w);
     const wind = w.b > now ? forecastAt(w.c) : null;
-    return { w, light, stage, wind, score: planScore(w, stage, light, wind) };
+    const move = moveRatio(ex, w);
+    return { w, light, stage, wind, move, score: planScore(w, stage, light, wind, move) };
   });
   const open = plans.filter(p => p.light !== "night" && (!isToday || p.w.b > now));
   const best = open.length > 1 ? open.reduce((x, y) => (y.score > x.score ? y : x)) : open[0] || null;
   const dayPlans = plans.filter(p => p.light !== "night");
+  const nightTip = (type === "pier" || type === "jetty" || type === "channel") && I.shown.some(w => lightOf(w, I) === "night");
   if (!dayPlans.length) { $("plans").innerHTML = `<li class="empty">No daylight windows on this day.</li>`; return null; }
   $("plans").innerHTML = dayPlans.map(p => {
-    const { w, light, stage, wind } = p;
+    const { w, light, stage, wind, move } = p;
     const st = isToday ? windowStatus(w, now) : { cls: "", text: "" };
     const when = light === "dawn" ? " at sunrise" : light === "dusk" ? " at sunset" : "";
-    const conds = [w.src + when, stage && stage.text, wind && wind.hi != null ? windTxt(wind) : ""].filter(Boolean).join(" · ");
+    const mv = move == null ? "" : move >= 1.2 ? "strong water movement" : move < 0.35 ? "little water movement" : "";
+    const conds = [w.src + when, stage && stage.text, mv, wind && wind.hi != null ? windTxt(wind) : ""].filter(Boolean).join(" · ");
     const isBest = p === best;
     return `<li class="plan ${w.kind} ${st.cls}${isBest ? " is-best" : ""}">
       <div class="plan-head"><span class="kind">${w.kind}</span><span class="time">${range(w.a, w.b)}</span><span class="status">${st.text}</span></div>
@@ -1579,7 +1637,7 @@ function renderPlan(I, isToday, now) {
         <div><dt>Where</dt><dd>${esc(whereFor(type, stage, light, wind, temp, wn ? wn.covers : {}))}</dd></div>
         <div><dt>Throw</dt><dd>${esc(throwFor(type, stage, light, temp, state.sel))}</dd></div>
       </dl></li>`;
-  }).join("");
+  }).join("") + (nightTip ? `<li class="plan-night">After dark: fish the shadow lines near lights with small paddle tails or live shrimp.</li>` : "");
   return best ? best.w : null;
 }
 
@@ -1629,7 +1687,7 @@ function outlook(ymd) {
 
   // Weather. Today and the coming week: the NWS hourly forecast. Past days: what Open-Meteo recorded.
   // Open-Meteo also fills in when the NWS forecast is missing, and for the long range.
-  let full = false, medWind = null, storms = false, wsrc = null;
+  let full = false, medWind = null, storms = false, wsrc = null, frontDay = false;
   const P = state.fc.status === "ok" && state.fc.periods.length ? state.fc.periods : null;
   const W = state.wx.status === "ok" ? state.wx : null;
   const past = I.end <= now;
@@ -1655,7 +1713,8 @@ function outlook(ymd) {
     const n = Math.max(1, Math.floor(span.length / 3));
     const gE = windGroup(meanDir(span.slice(0, n))), gL = windGroup(meanDir(span.slice(-n))), g = windGroup(meanDir(span));
     const front = gL === "north" && gE !== "" && gE !== "north" && avgHi >= 8;
-    const postFront = !front && g === "north" && avgHi >= 10 && coldSeason;
+    // A real post-front blow: north wind averaging about 10+ mph sustained (13 on the forecast-range scale), not a light breeze.
+    const postFront = !front && g === "north" && avgHi >= 13 && coldSeason;
     if (front) { s -= 0.25; why.push([0, past ? "A front came through" : "Front arriving: fish before it"]); }
     if (postFront) { s -= 1.5; cap = Math.min(cap, 2); why.push([-1, "North wind after a front"]); }
     // Thresholds use the forecast-style upper value; the chip shows the actual speed (recorded or forecast).
@@ -1669,8 +1728,16 @@ function outlook(ymd) {
     const pv = info(addDays(ymd, -1)), pa = pv.sunrise || pv.start + 6 * HOUR, pb = pv.sunset || pv.start + 18 * HOUR;
     let prev = wsrc === "nws" ? P.filter(p => p.t >= pa && p.t < pb).map(p => p.temp).filter(v => v != null) : [];
     if (prev.length < 4 && W) prev = wxPeriods(W, pa, pb).map(p => p.temp).filter(v => v != null);
-    if (maxT != null && prev.length >= 4 && Math.max(...prev) - maxT >= 10) { s -= 0.5; why.push([-1, `Temperature dropped ${Math.round(Math.max(...prev) - maxT)}°F`]); }
-    else if (maxT != null && maxT < 55) { s -= 0.5; why.push([-1, "Cold day"]); }
+    // A front is counted once: air temperature and pressure only score on days that aren't front days.
+    frontDay = front || postFront;
+    if (!frontDay) {
+      if (maxT != null && prev.length >= 4 && Math.max(...prev) - maxT >= 10) { s -= 0.5; why.push([-1, `Temperature dropped ${Math.round(Math.max(...prev) - maxT)}°F`]); }
+      else if (maxT != null && maxT < 55) { s -= 0.5; why.push([-1, "Cold day"]); }
+      // Recovery: a front came through in the last two days, and now it's warming with an east or south wind.
+      const warming = maxT != null && prev.length >= 4 && maxT - Math.max(...prev) >= 3;
+      const recentFront = [1, 2].some(k => { const d = dayWind(addDays(ymd, -k)); return d && d.g === "north" && d.avgHi >= 8; });
+      if (coldSeason && warming && (g === "east" || g === "south") && recentFront) { s += 0.25; why.push([1, "Warming up after a front"]); }
+    }
     if (span.some(p => /thunder/i.test(p.short || "") || p.code >= 95)) { s -= 1; cap = Math.min(cap, 3); storms = true; why.push([-1, "Thunderstorms"]); }
   }
 
@@ -1682,8 +1749,8 @@ function outlook(ymd) {
       const pT = seriesMean(W.t, W.p, a0, b0), pY = seriesMean(W.t, W.p, a0 - DAY, b0 - DAY);
       if (pT != null && pY != null) dP = pT - pY;
     }
-    if (dP != null && dP >= 4) { s -= 0.5; why.push([-1, `Pressure rising, +${Math.round(dP)} mb in a day`]); }
-    else if (dP != null && dP <= -4 && !storms) { s += 0.25; why.push([1, `Pressure falling, ${Math.round(dP)} mb in a day`]); }
+    if (!frontDay && dP != null && dP >= 4) { s -= 0.5; why.push([-1, `Pressure rising, +${Math.round(dP)} mb in a day`]); }
+    else if (!frontDay && dP != null && dP <= -4 && !storms) { s += 0.25; why.push([1, `Pressure falling, ${Math.round(dP)} mb in a day`]); }
     if (W) {
       const cloud = seriesMean(W.t, W.c, a0, b0);
       if (cloud != null && cloud >= 70 && (medWind == null || medWind < 16)) { s += 0.25; why.push([1, "Overcast"]); }
@@ -1694,23 +1761,24 @@ function outlook(ymd) {
   }
 
   // Water temperature trend and water level: live gauges today, gauge history for past days.
-  const water = (d48, cur, anom) => {
-    if (d48 != null) {
-      if (d48 <= -4) { s -= 1; cap = Math.min(cap, 3); why.push([-1, `Water cooled ${Math.round(-d48)}°F in 2 days`]); }
-      else if (d48 <= -2) { s -= 0.5; why.push([-1, `Water cooled ${Math.round(-d48)}°F in 2 days`]); }
-      else if (d48 >= 3 && cur != null && cur < 75) { s += 0.5; why.push([1, `Water warming, +${Math.round(d48)}°F in 2 days`]); }
-    }
+  // dDay: average vs the day before. d2: average vs two days before.
+  const water = (dDay, d2, cur, anom, sal) => {
+    if (dDay != null && dDay <= -3) { s -= 1; cap = Math.min(cap, 3); why.push([-1, `Water dropped ${Math.round(-dDay)}°F since the day before`]); }
+    else if (d2 != null && d2 <= -4) { s -= 0.25; why.push([-1, `Water cooling slowly, ${Math.round(-d2)}°F in 2 days`]); }
+    else if (cur != null && cur < 75 && ((dDay != null && dDay >= 2) || (d2 != null && d2 >= 3))) { s += 0.5; why.push([1, "Water warming"]); }
     if (anom != null && anom <= -0.5) { s -= 0.5; why.push([-1, `Water ${Math.abs(anom).toFixed(1)} ft below normal`]); }
-    if (cur != null && cur < 60) { s -= 0.5; why.push([-1, `Cold water, ${Math.round(cur)}°F`]); }
+    if (cur != null && cur < 55) { s -= 0.5; why.push([-1, `Cold water, ${Math.round(cur)}°F`]); }
+    if (sal != null && sal < 4) { s -= 1; why.push([-1, `Very fresh water, ${sal.toFixed(0)} psu`]); }
+    else if (sal != null && sal < 8) { s -= 0.5; why.push([-1, `Fresher than normal water, ${sal.toFixed(0)} psu`]); }
   };
   if (isToday && state.live.status === "ok") {
     const L = state.live, TT = L.tempTrend;
     const cur = L.temp ? +L.temp.d.v : TT ? TT.cur : null;
     const anom = L.level && L.levelPred != null ? +L.level.d.v - L.levelPred : null;
-    water(TT ? TT.d48 : null, cur, anom);
+    water(TT ? TT.dDay : null, TT ? TT.d2 : null, cur, anom, L.sal ? L.sal.v : null);
   } else if (past) {
     const ob = obsCache.get(obsKey(ymd));
-    if (ob && ob.status === "ok") water(ob.d48, ob.temp, ob.anom);
+    if (ob && ob.status === "ok") water(ob.dDay, ob.d2, ob.temp, ob.anom, ob.sal);
   }
 
   let stars = s >= 3 ? 5 : s >= 2 ? 4 : s >= 1 ? 3 : s >= 0 ? 2 : 1;
@@ -1739,7 +1807,7 @@ async function noaaSeries(product, stationId, from, to) {
   const d = j && Array.isArray(j.data) ? j.data : [];
   const out = [];
   for (const r of d) {
-    const raw = product === "wind" ? r.s : r.v;
+    const raw = product === "wind" ? r.s : r.v !== undefined ? r.v : r.s;
     if (raw === undefined || raw === null || raw === "" || !isFinite(+raw)) continue;
     out.push({ t: parseGMT(r.t), v: +raw, g: r.g !== undefined && r.g !== "" && isFinite(+r.g) ? +r.g : null, deg: r.d !== undefined && r.d !== "" && isFinite(+r.d) ? +r.d : null });
   }
@@ -1809,6 +1877,21 @@ function wxPeriods(W, a, b) {
   }
   return out;
 }
+// Salinity: NOAA gauges within 30 km, checking the ones known to report salinity first (Eagle Point, upper Galveston Bay).
+const SAL_FIRST = ["8771013"];
+function salinityList(lat, lng) {
+  const near = stationsByDistance(lat, lng).filter(s => s.km < 30);
+  return [...near.filter(s => SAL_FIRST.includes(s.id)), ...near.filter(s => !SAL_FIRST.includes(s.id))].slice(0, 6);
+}
+// Daylight wind for any day: the NWS forecast where it covers the day, otherwise Open-Meteo (history or forecast).
+function dayWind(ymd) {
+  const I = info(ymd), a = I.sunrise || I.start + 6 * HOUR, b = I.sunset || I.start + 18 * HOUR;
+  const P = state.fc.status === "ok" ? state.fc.periods : null, W = state.wx.status === "ok" ? state.wx : null;
+  let sp = P ? P.filter(p => p.t >= a && p.t < b && p.hi != null) : [];
+  if (sp.length < 4 && W) sp = wxPeriods(W, a, b);
+  if (!sp.length) return null;
+  return { g: windGroup(meanDir(sp)), avgHi: sp.reduce((t, p) => t + p.hi, 0) / sp.length };
+}
 // Past days: water temperature trend and water level from NOAA gauge history (daylight hours).
 const obsCache = new Map();
 const obsKey = ymd => `${state.spot.lat},${state.spot.lng}|${state.station}|${keyOf(ymd)}`;
@@ -1823,12 +1906,18 @@ async function loadObs(ymd) {
   const sel = stationById(state.station);
   const list = [sel, ...stationsByDistance(state.spot.lat, state.spot.lng).filter(s => s.id !== sel.id && s.km < 60)].slice(0, 6);
   try {
-    const [wt, lvl] = await Promise.all([seriesNear("water_temperature", list, a - 50 * HOUR, b), seriesNear("water_level", list, a, b)]);
+    const salList = salinityList(state.spot.lat, state.spot.lng);
+    const [wt, lvl, sal] = await Promise.all([
+      seriesNear("water_temperature", list, I.start - 2 * DAY - HOUR, I.end),
+      seriesNear("water_level", list, a, b),
+      seriesNear("salinity", salList, a, b).catch(() => null),
+    ]);
     const o = { status: "ok" };
     if (wt) {
-      const cur = seriesAvg(wt.data, a, b), prev = seriesAvg(wt.data, a - 48 * HOUR, b - 48 * HOUR);
-      if (cur != null) { o.temp = cur; o.d48 = prev == null ? null : cur - prev; }
+      const cur = seriesAvg(wt.data, I.start, I.end), p1 = seriesAvg(wt.data, I.start - DAY, I.start), p2 = seriesAvg(wt.data, I.start - 2 * DAY, I.start - DAY);
+      if (cur != null) { o.temp = cur; o.dDay = p1 == null ? null : cur - p1; o.d2 = p2 == null ? null : cur - p2; }
     }
+    if (sal) { const v = seriesAvg(sal.data, a, b); if (v != null) o.sal = v; }
     if (lvl) {
       try {
         const ex = await tideExtremes(lvl.station.id, a - DAY, b + DAY);
@@ -1901,14 +1990,17 @@ async function captureConditions(e) {
   let net = 0, tries = 0;
   const safe = async f => { tries++; try { return await f(); } catch (err) { if (err instanceof NetError) net++; return null; } };
   const daysBack = Math.min(92, Math.max(1, Math.ceil((Date.now() - (a - 72 * HOUR)) / DAY) + 1));
-  const [ex, wind, lvl, wt, pr, om] = await Promise.all([
+  const salList = salinityList(e.spot.lat, e.spot.lng);
+  const [ex, wind, lvl, wt, pr, om, sl] = await Promise.all([
     safe(() => tideExtremes(st.id, a - DAY, b + DAY)),
     safe(() => seriesNear("wind", list, a, b)),
     safe(() => seriesNear("water_level", list, a, b)),
     safe(() => seriesNear("water_temperature", list, mid - 50 * HOUR, b)),
     safe(() => seriesNear("air_pressure", list, mid - 26 * HOUR, b)),
     safe(() => omFetch(e.spot.lat, e.spot.lng, daysBack, 1)),
+    seriesNear("salinity", salList, a, b).catch(() => null),
   ]);
+  if (sl) { const v = seriesAvg(sl.data, a, b + MIN); if (v != null) c.salinity = { station: sl.station.id, psu: +v.toFixed(1) }; }
 
   if (ex && ex.length) {
     const stg = tideStage(ex, { a, b, c: mid });
@@ -2016,6 +2108,7 @@ function condBits(c) {
   if (c.level && c.level.anomaly != null && Math.abs(c.level.anomaly) >= 0.3) out.push(`water ${Math.abs(c.level.anomaly).toFixed(1)} ft ${c.level.anomaly < 0 ? "low" : "high"}`);
   if (c.cloud != null) out.push(c.cloud >= 70 ? "overcast" : c.cloud <= 20 ? "clear" : "partly cloudy");
   if (c.rain72 != null && c.rain72 >= 0.5) out.push(`${c.rain72.toFixed(1)} in rain prior 3 days`);
+  if (c.salinity && c.salinity.psu < 10) out.push(`salinity ${Math.round(c.salinity.psu)} psu`);
   if (c.moon) out.push(c.moon.phase + (c.solunar && c.solunar.major > 0 ? ", in a major window" : c.solunar && c.solunar.minor > 0 ? ", in a minor window" : ""));
   if (c.light) { if (c.light.dawn >= 30) out.push("at sunrise"); else if (c.light.dusk >= 30) out.push("at sunset"); else if (c.light.night >= 60) out.push("at night"); }
   return out;
@@ -2054,13 +2147,13 @@ function download(name, text, type) {
 function toCSV() {
   const cols = ["date", "start", "end", "spot", "result", "caught", "used", "tide", "tide_move_ft", "tide_day_range_ft", "wind_dir", "wind_mph", "gust_mph", "wind_source",
     "water_temp_f", "water_temp_change_48h", "pressure_mb", "pressure_change_24h", "pressure_change_3h", "water_vs_forecast_ft", "cloud_pct", "rain_prior_72h_in",
-    "moon_phase", "moon_lit_pct", "minutes_in_major", "minutes_in_minor", "minutes_near_sunrise", "minutes_near_sunset", "minutes_at_night", "notes"];
+    "moon_phase", "moon_lit_pct", "minutes_in_major", "minutes_in_minor", "minutes_near_sunrise", "minutes_near_sunset", "minutes_at_night", "salinity_psu", "notes"];
   const q = v => v == null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const rows = tripLog.map(t => { const c = t.cond || {};
     return [fmtISODay(t.start), fmtHM(t.start), fmtHM(t.end), t.spot.name, RESULTS[t.result], (t.species || []).map(i => SPECIES[i]).join("; "), (t.baits || []).map(i => BAITS[i]).join("; "),
       c.tide && c.tide.stage, c.tide && c.tide.move, c.tide && c.tide.dayRange, c.wind && c.wind.dir, c.wind && c.wind.mph, c.wind && c.wind.gust, c.wind && c.wind.src,
       c.water && c.water.temp, c.water && c.water.d48, c.pressure && c.pressure.mb, c.pressure && c.pressure.d24, c.pressure && c.pressure.d3, c.level && c.level.anomaly, c.cloud, c.rain72,
-      c.moon && c.moon.phase, c.moon && c.moon.lit, c.solunar && c.solunar.major, c.solunar && c.solunar.minor, c.light && c.light.dawn, c.light && c.light.dusk, c.light && c.light.night, t.notes].map(q).join(","); });
+      c.moon && c.moon.phase, c.moon && c.moon.lit, c.solunar && c.solunar.major, c.solunar && c.solunar.minor, c.light && c.light.dawn, c.light && c.light.dusk, c.light && c.light.night, c.salinity && c.salinity.psu, t.notes].map(q).join(","); });
   return [cols.join(","), ...rows].join("\n");
 }
 
